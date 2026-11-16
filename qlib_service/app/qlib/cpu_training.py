@@ -66,6 +66,7 @@ def build_training_dataset(
         "valid": [],
         "test": [],
     }
+    split_end_dates = {"train": train_end, "valid": valid_end, "test": test_end}
 
     for rows in rows_by_stock.values():
         if len(rows) <= lookback_days:
@@ -83,6 +84,9 @@ def build_training_dataset(
                 test_end=test_end,
             )
             if split_name is None:
+                continue
+            # A label must be observable within its own chronological split.
+            if row_date(rows[index + horizon_days]) > split_end_dates[split_name]:
                 continue
 
             current_close = close_value(rows[index])

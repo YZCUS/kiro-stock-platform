@@ -4,7 +4,6 @@ from datetime import date, datetime
 from statistics import pstdev
 from typing import Any
 
-
 FEATURE_COLUMNS = [
     "return_1d",
     "return_5d",
@@ -40,16 +39,12 @@ def close_value(row: dict[str, Any]) -> float:
 
 
 def build_feature_vector(rows: list[dict[str, Any]], index: int) -> list[float]:
-    closes = [close_value(row) for row in rows[: index + 1]]
-    volumes = [float(row.get("volume") or 0) for row in rows[: index + 1]]
-    highs = [
-        float(row.get("high_price") or close_value(row))
-        for row in rows[: index + 1]
-    ]
-    lows = [
-        float(row.get("low_price") or close_value(row))
-        for row in rows[: index + 1]
-    ]
+    # The longest feature needs 60 returns, hence 61 prices.
+    recent_rows = rows[max(0, index - 60) : index + 1]
+    closes = [close_value(row) for row in recent_rows]
+    volumes = [float(row.get("volume") or 0) for row in recent_rows]
+    highs = [float(row.get("high_price") or close_value(row)) for row in recent_rows]
+    lows = [float(row.get("low_price") or close_value(row)) for row in recent_rows]
 
     close = closes[-1]
     returns = [
@@ -59,10 +54,16 @@ def build_feature_vector(rows: list[dict[str, Any]], index: int) -> list[float]:
         _return_over_window(closes, 20),
         _return_over_window(closes, 60),
     ]
+    # Preserve the historical skip behavior for invalid price bases.
+    return_closes = (
+        [close_value(row) for row in rows[: index + 1]]
+        if any(not value > 0 for value in closes[:-1])
+        else closes
+    )
     daily_returns = [
-        closes[item] / closes[item - 1] - 1
-        for item in range(1, len(closes))
-        if closes[item - 1] > 0
+        return_closes[item] / return_closes[item - 1] - 1
+        for item in range(1, len(return_closes))
+        if return_closes[item - 1] > 0
     ]
     volatilities = [
         _volatility(daily_returns, 5),

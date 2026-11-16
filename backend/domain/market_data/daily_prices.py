@@ -248,25 +248,39 @@ async def fetch_latest_daily_price_rows_by_stock(
     if not ids:
         return {}
 
-    ranked = _ranked_daily_bars_subquery(_daily_filters(stock_ids=ids))
+    # Keep the canonical row per market-local day in newest-day order so the
+    # price rank can reuse that ordering. Only carry ids through the sort;
+    # retrieve price fields after limiting to the requested rows per stock.
+    bar_date = market_bar_date_expr().label("bar_date")
+    daily = (
+        select(
+            MarketDataBar.id.label("bar_id"),
+            MarketDataBar.stock_id.label("stock_id"),
+            bar_date,
+        )
+        .where(and_(*_daily_filters(stock_ids=ids)))
+        .distinct(MarketDataBar.stock_id, bar_date)
+        .order_by(
+            MarketDataBar.stock_id,
+            desc(bar_date),
+            *_daily_bar_preference_order(),
+        )
+        .subquery()
+    )
     price_rank = (
         func.row_number()
         .over(
-            partition_by=ranked.c.stock_id,
-            order_by=desc(ranked.c.bar_date),
+            partition_by=daily.c.stock_id,
+            order_by=desc(daily.c.bar_date),
         )
         .label("price_rank")
     )
-    deduped = (
-        select(
-            ranked.c.bar_id,
-            ranked.c.stock_id,
-            ranked.c.bar_date,
-            price_rank,
-        )
-        .where(ranked.c.daily_rank == 1)
-        .subquery()
-    )
+    deduped = select(
+        daily.c.bar_id,
+        daily.c.stock_id,
+        daily.c.bar_date,
+        price_rank,
+    ).subquery()
     result = await db.execute(
         select(
             MarketDataBar.stock_id.label("stock_id"),
