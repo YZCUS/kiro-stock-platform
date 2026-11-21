@@ -1,0 +1,13 @@
+groups:
+  - name: kiro-availability
+    rules:
+      - alert: KiroMetricsUnavailable
+        expr: up{job="kiro-api"} == 0
+        for: 2m
+        annotations:
+          summary: "Prometheus cannot scrape the Kiro API metrics."
+      - alert: KiroServiceUnhealthy
+        expr: probe_success{job="kiro-health"} == 0 or up{job="kiro-health"} == 0
+        for: 2m
+        annotations:
+          summary: "{{ $labels.service }} health check is failing."

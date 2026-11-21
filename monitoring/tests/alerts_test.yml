@@ -1,0 +1,43 @@
+rule_files: [../alerts.yml]
+evaluation_interval: 15s
+tests:
+  - name: backend scrape loss, sustained scheduler outage and recovery
+    interval: 15s
+    input_series:
+      - series: 'up{job="kiro-api",instance="backend:8000"}'
+        values: '1 0x9 1'
+      - series: 'up{job="kiro-health",service="airflow",instance="airflow"}'
+        values: '1x11'
+      - series: 'probe_success{job="kiro-health",service="airflow",instance="airflow"}'
+        values: '1 0x9 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: KiroServiceUnhealthy
+        exp_alerts: []
+      - eval_time: 2m15s
+        alertname: KiroServiceUnhealthy
+        exp_alerts:
+          - exp_labels: {job: kiro-health, service: airflow, instance: airflow}
+            exp_annotations: {summary: "airflow health check is failing."}
+      - eval_time: 2m15s
+        alertname: KiroMetricsUnavailable
+        exp_alerts:
+          - exp_labels: {job: kiro-api, instance: "backend:8000"}
+            exp_annotations: {summary: "Prometheus cannot scrape the Kiro API metrics."}
+      - eval_time: 2m45s
+        alertname: KiroServiceUnhealthy
+        exp_alerts: []
+      - eval_time: 2m45s
+        alertname: KiroMetricsUnavailable
+        exp_alerts: []
+  - name: unreachable blackbox exporter
+    interval: 15s
+    input_series:
+      - series: 'up{job="kiro-health",service="qlib",instance="qlib"}'
+        values: '0x9'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: KiroServiceUnhealthy
+        exp_alerts:
+          - exp_labels: {job: kiro-health, service: qlib, instance: qlib}
+            exp_annotations: {summary: "qlib health check is failing."}

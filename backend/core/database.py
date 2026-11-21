@@ -59,6 +59,9 @@ else:
 
 # 建立異步會話工廠
 if engine is not None:
+    from core.metrics import instrument_database
+
+    instrument_database(engine.sync_engine)
     AsyncSessionLocal = async_sessionmaker(
         engine, class_=AsyncSession, expire_on_commit=False
     )

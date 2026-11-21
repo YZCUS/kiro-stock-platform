@@ -129,6 +129,7 @@ class LoggingSettings(BaseSettings):
     """日誌設定"""
 
     level: str = Field("INFO", env="LEVEL")
+    slow_request_ms: float = Field(1000, ge=0)
     format: str = Field(
         "%(asctime)s - %(name)s - %(levelname)s - %(message)s", env="FORMAT"
     )

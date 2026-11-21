@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: Kiro
+    folder: Kiro
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,0 +1,2 @@
+- targets: ["http://qlib-prediction-service:8090/health"]
+  labels: {service: qlib, __param_module: qlib_health}

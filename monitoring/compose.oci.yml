@@ -1,0 +1,4 @@
+networks:
+  stock_network:
+    external: true
+    name: kiro_prod

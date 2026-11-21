@@ -1,0 +1,46 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ${KIRO_EXTRA_PROBES_DIR:-./monitoring/extra-targets}:/etc/prometheus/extra-targets:ro
+      - kiro_prometheus_data:/prometheus
+    secrets:
+      - kiro_metrics_token
+    networks: [stock_network]
+  blackbox:
+    image: prom/blackbox-exporter:v0.27.0
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    networks: [stock_network]
+  grafana:
+    image: grafana/grafana:13.3.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/kiro_grafana_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    secrets:
+      - kiro_grafana_password
+    volumes:
+      - kiro_grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks: [stock_network]
+
+secrets:
+  kiro_metrics_token:
+    environment: INTERNAL_API_TOKEN
+  kiro_grafana_password:
+    environment: GRAFANA_ADMIN_PASSWORD
+
+volumes:
+  kiro_prometheus_data:
+  kiro_grafana_data:

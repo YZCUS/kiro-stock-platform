@@ -2,9 +2,10 @@
 股票分析平台 - FastAPI 主應用程式
 """
 
-from fastapi import FastAPI, HTTPException, WebSocket
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, HTTPException, WebSocket
+from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 from contextlib import asynccontextmanager
 import logging
@@ -13,6 +14,9 @@ from typing import Optional
 
 from core.config import settings
 from core import database as database_module
+from core.internal_auth import require_internal_token
+from core.metrics import METRICS_PATH, REGISTRY
+from core.observability import RequestMetricsMiddleware
 from api.v1.api import api_router
 from api.v1.websocket import (
     websocket_endpoint,
@@ -30,7 +34,10 @@ from api.v1.market_websocket import (
 )
 
 # 設定日誌
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    level=getattr(logging, settings.logging.level.upper(), logging.INFO),
+    format=settings.logging.format,
+)
 logger = logging.getLogger(__name__)
 
 
@@ -101,9 +108,24 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(
+    RequestMetricsMiddleware,
+    slow_request_ms=settings.logging.slow_request_ms,
+)
 
 # 註冊 API 路由
 app.include_router(api_router, prefix="/api/v1")
+
+
+@app.get(
+    METRICS_PATH,
+    include_in_schema=False,
+    dependencies=[Depends(require_internal_token)],
+)
+def prometheus_metrics():
+    return Response(
+        generate_latest(REGISTRY), headers={"Content-Type": CONTENT_TYPE_LATEST}
+    )
 
 
 @app.get("/")

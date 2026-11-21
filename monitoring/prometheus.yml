@@ -1,0 +1,34 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: kiro-api
+    metrics_path: /internal/metrics
+    http_headers:
+      X-Internal-Token:
+        files: [/run/secrets/kiro_metrics_token]
+    static_configs:
+      - targets: [backend:8000]
+
+  - job_name: kiro-health
+    metrics_path: /probe
+    static_configs:
+      - targets: ["http://backend:8000/health"]
+        labels: {service: backend, __param_module: platform_health}
+      - targets: ["http://frontend:3000/api/health"]
+        labels: {service: frontend, __param_module: platform_health}
+      - targets: ["http://airflow-webserver:8080/health"]
+        labels: {service: airflow, __param_module: airflow_health}
+    file_sd_configs:
+      - files: [/etc/prometheus/extra-targets/*.yml]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115

@@ -12,6 +12,7 @@ from sqlalchemy import (
     Text,
     Index,
     CheckConstraint,
+    func,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -186,7 +187,17 @@ class Transaction(BaseModel, TimestampMixin):
         end_date: Optional[date] = None,
     ) -> Dict[str, Any]:
         """計算交易統計摘要"""
-        query = session.query(cls).filter(cls.user_id == user_id)
+        buy = cls.transaction_type == "BUY"
+        sell = cls.transaction_type == "SELL"
+        query = session.query(
+            func.count().label("total_transactions"),
+            func.count().filter(buy).label("buy_count"),
+            func.count().filter(sell).label("sell_count"),
+            func.coalesce(func.sum(cls.total).filter(buy), 0).label("buy_amount"),
+            func.coalesce(func.sum(cls.total).filter(sell), 0).label("sell_amount"),
+            func.coalesce(func.sum(cls.fee), 0).label("total_fee"),
+            func.coalesce(func.sum(cls.tax), 0).label("total_tax"),
+        ).filter(cls.user_id == user_id)
 
         if start_date:
             query = query.filter(cls.transaction_date >= start_date)
@@ -194,35 +205,16 @@ class Transaction(BaseModel, TimestampMixin):
         if end_date:
             query = query.filter(cls.transaction_date <= end_date)
 
-        transactions = query.all()
-
-        buy_count = 0
-        sell_count = 0
-        total_buy_amount = Decimal(0)
-        total_sell_amount = Decimal(0)
-        total_fee = Decimal(0)
-        total_tax = Decimal(0)
-
-        for txn in transactions:
-            if txn.transaction_type == "BUY":
-                buy_count += 1
-                total_buy_amount += txn.total
-            elif txn.transaction_type == "SELL":
-                sell_count += 1
-                total_sell_amount += txn.total
-
-            total_fee += txn.fee
-            total_tax += txn.tax
-
+        row = query.one()
         return {
-            "total_transactions": len(transactions),
-            "buy_count": buy_count,
-            "sell_count": sell_count,
-            "total_buy_amount": float(total_buy_amount),
-            "total_sell_amount": float(total_sell_amount),
-            "total_fee": float(total_fee),
-            "total_tax": float(total_tax),
-            "net_amount": float(total_sell_amount - total_buy_amount),
+            "total_transactions": row.total_transactions,
+            "buy_count": row.buy_count,
+            "sell_count": row.sell_count,
+            "total_buy_amount": float(row.buy_amount),
+            "total_sell_amount": float(row.sell_amount),
+            "total_fee": float(row.total_fee),
+            "total_tax": float(row.total_tax),
+            "net_amount": float(row.sell_amount - row.buy_amount),
         }
 
     def to_dict(self) -> Dict[str, Any]:

@@ -1,0 +1,19 @@
+modules:
+  platform_health:
+    prober: http
+    timeout: 7s
+    http:
+      preferred_ip_protocol: ip4
+      fail_if_body_json_not_matches_cel: "body.status == 'healthy'"
+  airflow_health:
+    prober: http
+    timeout: 7s
+    http:
+      preferred_ip_protocol: ip4
+      fail_if_body_json_not_matches_cel: "body.scheduler.status == 'healthy' && body.metadatabase.status == 'healthy'"
+  qlib_health:
+    prober: http
+    timeout: 7s
+    http:
+      preferred_ip_protocol: ip4
+      fail_if_body_json_not_matches_cel: "body.status == 'ok' && body.components.database == 'ok' && body.components.artifact_storage == 'ok'"
