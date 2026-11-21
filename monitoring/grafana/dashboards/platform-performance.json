@@ -6,7 +6,7 @@
     "performance"
   ],
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "timezone": "browser",
   "refresh": "15s",
   "time": {
@@ -156,7 +156,8 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
-          "min": 0
+          "min": 0,
+          "max": 1
         },
         "overrides": []
       },
@@ -276,7 +277,7 @@
     {
       "id": 6,
       "title": "Service health",
-      "type": "timeseries",
+      "type": "state-timeline",
       "description": "1 means the latest probe or scrape succeeded. Health probes check the service response body.",
       "datasource": {
         "type": "prometheus",
@@ -295,8 +296,8 @@
           "max": 1,
           "decimals": 0,
           "custom": {
-            "lineInterpolation": "stepAfter",
-            "fillOpacity": 8
+            "fillOpacity": 85,
+            "lineWidth": 0
           },
           "mappings": [
             {
@@ -312,18 +313,37 @@
                 }
               }
             }
-          ]
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
         },
         "overrides": []
       },
       "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.78,
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
         },
         "tooltip": {
-          "mode": "multi"
+          "mode": "single"
         }
       },
       "targets": [
@@ -367,7 +387,11 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "min": 0
+          "min": 0,
+          "custom": {
+            "axisSoftMax": 1
+          },
+          "decimals": 0
         },
         "overrides": []
       },
