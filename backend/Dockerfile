@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.11.16-slim-trixie@sha256:e41613d42d4891e4930f79523f93f81bbc7632584ec65e36ab055f41a800b41e
 
 WORKDIR /app
 
@@ -10,22 +10,14 @@ RUN apt-get update && apt-get install -y \
     curl \
     wget \
     libpq-dev \
-    && wget -q https://prdownloads.sourceforge.net/ta-lib/ta-lib-0.4.0-src.tar.gz \
-    && tar -xzf ta-lib-0.4.0-src.tar.gz \
-    && cd ta-lib \
-    && ./configure --prefix=/usr --build="$(uname -m)-unknown-linux-gnu" \
-    && make \
-    && make install \
-    && cd .. \
-    && rm -rf ta-lib ta-lib-0.4.0-src.tar.gz \
-    && ldconfig \
     && rm -rf /var/lib/apt/lists/*
 
 # 複製需求檔案
 COPY requirements.txt .
 
-# 安裝Python依賴
-RUN pip install --no-cache-dir -r requirements.txt
+# TA-Lib 的 Linux wheel 已包含原生函式庫
+RUN python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements.txt \
+    && python -m pip check
 
 # 複製應用程式碼
 COPY . .
